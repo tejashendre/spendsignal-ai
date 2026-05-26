@@ -205,34 +205,46 @@ def load_data():
     conn.close()
     return scores_df, articles_df
 
-# Ensure DB initialized
-if not db_has_data():
-    with st.spinner("Initializing spendsignal.db and seeding verified datasets..."):
-        sync_data(force_mock=True)
-        calculate_risk_scores()
-        generate_ai_brief()
-
-# Load DB data
-scores_df, articles_df = load_data()
+# Initialize session state for loaded timespan to enable fully reactive auto-syncs
+if 'loaded_timespan' not in st.session_state:
+    st.session_state.loaded_timespan = None
 
 # --- SIDEBAR CONTROLS ---
 st.sidebar.markdown("<h2 style='color:#3b82f6;'>⚙️ Control Hub</h2>", unsafe_allow_html=True)
 
-
 # 2. Ingestion Settings
 st.sidebar.markdown("---")
 st.sidebar.markdown("### Ingestion Scope")
-timespan = st.sidebar.selectbox("Google News Lookback Range", ["24h", "7d", "30d"], index=0)
+
+# Set the dropdown value based on session state, default to "24h"
+default_index = 0
+if st.session_state.loaded_timespan in ["24h", "7d", "30d"]:
+    default_index = ["24h", "7d", "30d"].index(st.session_state.loaded_timespan)
+
+timespan = st.sidebar.selectbox("Google News Lookback Range", ["24h", "7d", "30d"], index=default_index)
+
+# Dynamic, fully reactive auto-ingest cycle on timespan changes or initial cold boot
+if st.session_state.loaded_timespan != timespan:
+    with st.spinner(f"Timeframe shifted to '{timespan}'! Automatically sync-fetching fresh live Google News..."):
+        sync_data(timespan=timespan)
+        calculate_risk_scores()
+        generate_ai_brief()
+        st.session_state.loaded_timespan = timespan
+        st.toast(f"Successfully loaded and verified live {timespan} lookback context!", icon="📡")
+        st.rerun()
+
+# Load DB data (guaranteed to have the fresh, verified data for this timespan)
+scores_df, articles_df = load_data()
 
 # 3. Actions
 st.sidebar.markdown("---")
 if st.sidebar.button("📡 Ingest Live News & Recalculate", width="stretch"):
     with st.spinner("Querying Google News RSS and running link verification..."):
-        # Run sync and update data
+        # Run manual fresh sync and update data
         sync_data(timespan=timespan)
         calculate_risk_scores()
         generate_ai_brief()
-        st.toast("Success: Ingested live Google News data with 100% verified links!")
+        st.toast("Success: Refreshed live Google News data with 100% verified links!")
         st.rerun()
 
 if st.sidebar.button("✍️ Regenerate AI Brief", width="stretch"):
@@ -244,7 +256,7 @@ if st.sidebar.button("✍️ Regenerate AI Brief", width="stretch"):
 st.sidebar.markdown("---")
 st.sidebar.markdown(f"""
 <div style='color:#64748b; font-size:12px; text-align:center;'>
-    SpendSignal AI MVP v1.5<br/>
+    SpendSignal AI MVP v1.6<br/>
     Active Database: <b>spendsignal.db</b><br/>
     Verified Signals: <b>{len(articles_df)}</b>
 </div>

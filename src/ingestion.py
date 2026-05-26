@@ -161,12 +161,14 @@ def insert_articles(articles, category):
     conn.close()
     return inserted_count
 
-def fetch_google_news(category, query):
+def fetch_google_news(category, query, timespan="24h"):
     """Fetches and parses live, recent news from the public Google News RSS Feed."""
-    encoded_query = urllib.parse.quote_plus(query)
+    # Append the Google News search time limit operator 'when:XX' to the query (e.g., when:24h, when:7d, when:30d)
+    full_query = f"{query} when:{timespan}"
+    encoded_query = urllib.parse.quote_plus(full_query)
     url = f"https://news.google.com/rss/search?q={encoded_query}&hl=en-US&gl=US&ceid=US:en"
     
-    print(f"[INFO] Querying Google News RSS for {category}...")
+    print(f"[INFO] Querying Google News RSS for {category} with lookback {timespan}...")
     try:
         response = requests.get(url, headers=HEADERS, timeout=12)
         if response.status_code == 200:
@@ -224,6 +226,14 @@ def sync_data(timespan="24h", force_mock=False):
     init_db()
     total_fetched = 0
     
+    # 1. Clean/truncate articles database for a 100% fresh, lookback-accurate sync
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM articles")
+    conn.commit()
+    conn.close()
+    print(f"[INFO] SQLite articles cleared for fresh {timespan} lookback synchronization.")
+    
     if force_mock:
         seed_mock_data()
         return
@@ -233,7 +243,7 @@ def sync_data(timespan="24h", force_mock=False):
         inserted = 0
         
         # Layer 1: Try Google News RSS
-        gnews_articles = fetch_google_news(category, query)
+        gnews_articles = fetch_google_news(category, query, timespan=timespan)
         if gnews_articles:
             # Check the top 5 to keep sync highly responsive
             inserted = insert_articles(gnews_articles[:5], category)
