@@ -1,0 +1,591 @@
+{
+  "name": "LinkedIn Auto-Poster with AI Content Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "daysInterval": 2,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -192,
+        -160
+      ],
+      "id": "560db242-d698-4750-8092-2e6252a840a7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "perplexityApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer "
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"sonar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Be precise and concise.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Find me 5 new, interesting and relevant stories related to problems caused through artificial intelligence. Do not look for technical problems but for problems in society, jobs and relationships\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        -96
+      ],
+      "id": "a41d717c-1913-4d60-ba7b-25bfcd806dd7",
+      "name": "HTTP Request1",
+      "credentials": {
+        "perplexityApi": {
+          "id": "xkXL3K6OJZVIQ2TQ",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const choice = item.json?.choices?.[0];\n\n  const message = choice?.message?.content || \"No message content found\";\n\n  return {\n    json: {\n      index: choice?.index ?? null,\n      role: choice?.message?.role ?? null,\n      finish_reason: choice?.finish_reason ?? null,\n      content: message,\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        -160
+      ],
+      "id": "2bfbb4c1-6980-4728-b0b7-32c49fea6b73",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const choice = item.json?.choices?.[0];\n\n  const message = choice?.message?.content || \"No message content found\";\n\n  return {\n    json: {\n      index: choice?.index ?? null,\n      role: choice?.message?.role ?? null,\n      finish_reason: choice?.finish_reason ?? null,\n      content: message,\n    },\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        -96
+      ],
+      "id": "12ca935b-2b80-4c83-89d5-cbc365b61197",
+      "name": "Code1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        928,
+        -160
+      ],
+      "id": "ddbf36a7-71b3-46cd-b8a5-6620e5397f74",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const combinedContent = items\n  .map(item => item.json.content)\n  .join('\\n\\n');\n\n\nreturn [{\n  json: {\n    combinedContent\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        -160
+      ],
+      "id": "aae328f0-bc5a-42cf-a25f-63bd7774f142",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "promptType": "=define",
+        "text": "=Use that content to write a perfect LinkedIn Post: {{ $json.combinedContent }}",
+        "options": {
+          "systemMessage": "#Role: You are an expert for social media and LinkedIn and you know how to identify AI topics for perfect LinkedIn Posts. You select the topics for a Person posting about interesting and sometimes controversial AI topics on LinkedIn.\n\n#Task: Your task is to look at the topics provided and to identify which topic is the best to create a LinkedIn post about.\n\nMake sure to also check the google sheet containing already created posts of the past to avoid creating too similar posts in a row. The goal is to always talk about different topics.\n\nOnce you identified the topic, you write a perfect LinkedIn post about it.\n\nAdditionally you write a suitable image prompt so that the post can be posted together with an image that perfectly underlines the post idea.\n\n#Output format:\n\nYou always output two things:\n\nThe LinkedIn post in text form\nStart with a hook, include 3 bullet points, end with a question, add 5 hashtags DO NOT BOLD ANYTHING.\n\n#Tools:\nYou have one tool\n\n#Tool1: A google sheet tool that allows you to check out the last posts you created to avoid repetition"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        -160
+      ],
+      "id": "6783b270-ed9c-42d9-918a-74eebdd65032",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1456,
+        64
+      ],
+      "id": "f826023d-e80b-4a05-bdf7-fd3c59729013",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "iD4sowqNYnF7ckGN",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "A tool that allows you to store a created LinkedIn post and image prompt in a google sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bSJfGAHgTBa70eL-vQalGG1ttKe_nT_vRF10jucUZbo",
+          "mode": "list",
+          "cachedResultName": "LinkedIn Content Ideas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSJfGAHgTBa70eL-vQalGG1ttKe_nT_vRF10jucUZbo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 36646532,
+          "mode": "list",
+          "cachedResultName": "LinkedIn Content Ideas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSJfGAHgTBa70eL-vQalGG1ttKe_nT_vRF10jucUZbo/edit#gid=36646532"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "DraftCopy": "={{ $json.output }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "PostDate",
+              "displayName": "PostDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "PostTime",
+              "displayName": "PostTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TopicPrompt",
+              "displayName": "TopicPrompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DraftCopy",
+              "displayName": "DraftCopy",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Approved",
+              "displayName": "Approved",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [
+        1808,
+        64
+      ],
+      "id": "82180095-03f5-470d-b9f6-2948e59f3610",
+      "name": "Add posts to google sheet",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RNOsb9yY6vJHIZAl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Your task is to look at the input provided here:\n\n{{ $json.output }}\n\nand to only seperate the LinkedIn post from the image prompt. Output ONLY the LinkedIn Post and the Image prompt, nothing else.\n\nAlways call the two json elements: \"LinkedInPost\" and \"ImagePrompt\"\n\nYou also store the LinkedInPost and the ImagePrompt in a google sheet with the tool that is provided to you."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        1728,
+        -160
+      ],
+      "id": "8129eec2-5229-4691-b397-adf22f400d69",
+      "name": "OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "iD4sowqNYnF7ckGN",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "person": "6Gmq89vCZd",
+        "text": "={{ $('OpenAI').item.json.message.content.LinkedInPost }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -160
+      ],
+      "id": "fa6f9317-2bb7-48ef-bd0f-1a4faf2e335c",
+      "name": "LinkedIn",
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "9XdRlkuEQJeEbC8E",
+          "name": "LinkedIn account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "⏰ WORKFLOW TRIGGER\n━━━━━━━━━━━\nDaily automation trigger\nRuns at 9 AM IST every day\n\n✓ Generates fresh LinkedIn content\n✓ Saves 5+ hours/week\n✓ Consistent brand presence",
+        "height": 224,
+        "width": 224,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -224,
+        96
+      ],
+      "typeVersion": 1,
+      "id": "268643f2-5b5e-434b-a329-268a170d6876",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "🔍 TREND DISCOVERY\n━━━━━━━━━━━━\nFetches top trending topics:\n• AI & Business Strategy\n• Digital Transformation\n• Process Automation\n• Consulting Insights\n\nSource: Perplexity API\nUpdated: Real-time",
+        "height": 224,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        96,
+        -448
+      ],
+      "typeVersion": 1,
+      "id": "24cca93d-f4ea-4b71-a3d3-3d2b4f063325",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "🧠 PROMPT BUILDER\n━━━━━━━━━━━━\nProcesses raw trend data\nStructures into GPT prompt\n\nOutputs:\n• Key talking points\n• Context guidelines\n• Tone instructions",
+        "height": 208,
+        "width": 208,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        928,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "3cb354e6-c869-4daf-88f8-6be3c895b1f8",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "perplexityApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "value": "Bearer "
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Be precise and concise.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Find me five stories related to new discoveries in artificial intelligence from today or yesterday. The stories have to be interesting in general and not only to tech nerds. Label them 1 through 5\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32,
+        -160
+      ],
+      "id": "89dc1e8b-3711-4ebc-8fee-554521c84e73",
+      "name": "2. HTTP Request (Perplexity)",
+      "credentials": {
+        "perplexityApi": {
+          "id": "xkXL3K6OJZVIQ2TQ",
+          "name": "Perplexity account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "🤖 AI POST GENERATOR\n━━━━━━━━━━━━\nChatGPT-4 writes LinkedIn post\n\nSpecifications:\n• 200-300 words\n• Professional tone\n• Engagement hook\n• Call-to-action\n• Relevant hashtags",
+        "height": 240,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1344,
+        -448
+      ],
+      "typeVersion": 1,
+      "id": "e4f863a7-0fb7-47db-9711-978bb2349496",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "✏️ FINAL EDITOR\n━━━━━━━━━━━━\nQuality assurance pass\n\nChecks:\n• Remove markdown\n• Enforce length limits\n• LinkedIn compliance\n• Brand consistency",
+        "height": 224,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1744,
+        -432
+      ],
+      "typeVersion": 1,
+      "id": "564b9968-fb3d-4fb6-8826-e7a3d9503e4e",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "📤 AUTO-PUBLISH\n━━━━━━━━━━━\nDirect publish to profile\n\n✓ Immediate posting\n✓ No manual approval\n✓ Track engagement\n✓ Schedule optimized",
+        "height": 208,
+        "width": 192,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2064,
+        16
+      ],
+      "typeVersion": 1,
+      "id": "d03bfc2e-a301-4da5-aef3-db3b1bffef33",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "📊 ARCHIVE & ANALYTICS\n━━━━━━━━━━━━\nLogs all generated posts\n\nRecords:\n• Content text\n• Publication date & time\n• Performance metrics\n• Engagement tracking",
+        "height": 224,
+        "width": 208,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1584,
+        256
+      ],
+      "typeVersion": 1,
+      "id": "fafa9945-61d4-434e-a75b-3eae505b78c4",
+      "name": "Sticky Note6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. HTTP Request (Perplexity)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add posts to google sheet": {
+      "ai_tool": [
+        [
+          {
+            "node": "OpenAI",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. HTTP Request (Perplexity)": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3f6031ad-23b7-4952-af75-303e3ed2e93f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5a05beea6514ee76314ca0c694aefb3427d1c3caa2c7891257a1c01c0d992096"
+  },
+  "id": "jwLMVphDs9wqHHWn",
+  "tags": []
+}

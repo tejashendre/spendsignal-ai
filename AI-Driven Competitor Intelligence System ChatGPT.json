@@ -1,0 +1,388 @@
+{
+  "name": "AI-Driven Competitor Intelligence System ChatGPT",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "=https://rss.app/feeds/Y0jZyIZ10pvuP8ty.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        0
+      ],
+      "id": "6fcca5d2-db27-4af5-9d13-b8c1a6568bd7",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a business strategy consultant. Analyze this competitor news and provide strategic insights. Respond with ONLY a JSON object (no markdown, no extra text) in this format:\n{\n  \"strategic_impact\": \"2-3 sentence explanation of business impact\",\n  \"threat_level\": \"High|Medium|Low\",\n  \"recommended_action\": \"1-2 sentences on what we should do\"\n}\n"
+            },
+            {
+              "content": "=Competitor Article:\nTitle: {{ $json.title }}\nSource: {{ $json.creator }}\nPublished: {{ $json.pubDate }}\nContent: {{ $json.contentSnippet }}\n\nAnalyze this news.\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -816,
+        0
+      ],
+      "id": "6fccd0e5-2f70-411a-be0b-69f4fb8d2502",
+      "name": "ChatGPT Business Analyst",
+      "notesInFlow": false,
+      "credentials": {
+        "openAiApi": {
+          "id": "iD4sowqNYnF7ckGN",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1gGGijoCvDlkXC5-VoTUJSpUjFVEzWIExlUZzsLu-mIw",
+          "mode": "list",
+          "cachedResultName": "Competitor Intelligence Hub",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1gGGijoCvDlkXC5-VoTUJSpUjFVEzWIExlUZzsLu-mIw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Competitor Intel",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1gGGijoCvDlkXC5-VoTUJSpUjFVEzWIExlUZzsLu-mIw/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now.toISO() }}",
+            "Article_Title": "={{ $('RSS Read').item.json.title }}",
+            "Article_URL": "={{ $('RSS Read').item.json.link }}",
+            "AI_Analysis": "={{ $('ChatGPT Business Analyst').item.json.message.content }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Article_Title",
+              "displayName": "Article_Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Article_URL",
+              "displayName": "Article_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI_Analysis",
+              "displayName": "AI_Analysis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "79d8f5c3-eec0-468c-974a-3d29cf947aed",
+      "name": "Google Sheets - Get Competitors",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -464,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RNOsb9yY6vJHIZAl",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Fetches list of competitors from tracker sheet"
+    },
+    {
+      "parameters": {
+        "sendTo": "tejashendre007@gmail.com",
+        "subject": "=🚨 HIGH PRIORITY: Competitor Intelligence Alert",
+        "message": "={{ $('Code in JavaScript').item.json.htmlBody }}",
+        "options": {
+          "bccList": "crysllobo@gmail.com, omii.chafekar@gmail.com"
+        }
+      },
+      "id": "321d9170-3466-426f-9ee2-39d529103d7f",
+      "name": "Gmail - Send Briefing",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        0
+      ],
+      "webhookId": "bb5e439e-db29-44b9-b22a-9cb7ff2819b7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "pa4n5XwOrtYn8xax",
+          "name": "Gmail account"
+        }
+      },
+      "notes": "Sends formatted briefing email"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "74ef1860-0522-4b3b-8a5d-583e4de80bab",
+              "leftValue": "=High",
+              "rightValue": "={{ JSON.parse($('ChatGPT Business Analyst').item.json.message.content).threat_level }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "a028fcfa-7f9a-4923-9e8b-9223d233bad9",
+      "name": "If (threat_level high)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get all HIGH threat items from IF node\nconst allItems = $input.all();\n\n// Build HTML for all articles\nlet htmlContent = `\n<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; color: #333; line-height: 1.6; }\n    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; text-align: center; border-radius: 5px; margin-bottom: 20px; }\n    .summary { background: #f0f4ff; padding: 15px; margin: 15px 0; border-radius: 5px; border-left: 4px solid #667eea; }\n    .article-card { background: white; border: 1px solid #ddd; border-left: 4px solid #667eea; padding: 15px; margin: 15px 0; border-radius: 3px; }\n    .article-card h3 { margin: 0 0 10px 0; color: #667eea; }\n    .threat-high { color: #d32f2f; font-weight: bold; background: #ffebee; padding: 5px 10px; border-radius: 3px; }\n    .link { color: #667eea; text-decoration: none; font-weight: bold; }\n    .footer { text-align: center; color: #999; font-size: 12px; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 15px; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h2>📊 Daily Competitor Intelligence Digest</h2>\n    <p>High Priority Alerts Summary</p>\n  </div>\n\n  <div class=\"summary\">\n    <p>You have <strong>${allItems.length} high-priority competitor alerts</strong> today.</p>\n  </div>\n`;\n\n// Loop through each article\nallItems.forEach((item, index) => {\n  try {\n    const articleData = item.json;\n    const analysis = typeof articleData.AI_Analysis === 'string' \n      ? JSON.parse(articleData.AI_Analysis) \n      : articleData.AI_Analysis || {};\n\n    htmlContent += `\n      <div class=\"article-card\">\n        <h3>🔔 Article ${index + 1}: ${articleData.Article_Title || 'Untitled'}</h3>\n        \n        <p>\n          <strong>📅 Published:</strong> ${articleData.Timestamp || 'N/A'}<br>\n          <strong>🔗 Link:</strong> <a class=\"link\" href=\"${articleData.Article_URL || '#'}\">Read Full Article →</a>\n        </p>\n\n        <hr style=\"border: none; border-top: 1px solid #eee; margin: 10px 0;\">\n\n        <p><strong>🎯 Strategic Impact:</strong><br>\n        ${analysis.strategic_impact || 'Analysis not available'}</p>\n\n        <p><strong>⚠️ Threat Level:</strong><br>\n        <span class=\"threat-high\">${analysis.threat_level || 'Unknown'}</span></p>\n\n        <p><strong>💡 Recommended Action:</strong><br>\n        ${analysis.recommended_action || 'No action recommended'}</p>\n      </div>\n    `;\n  } catch (e) {\n    htmlContent += `<div class=\"article-card\"><p>Error processing article ${index + 1}</p></div>`;\n  }\n});\n\nhtmlContent += `\n  <div class=\"footer\">\n    <p><em>📧 Automated Competitor Intelligence System</em></p>\n    <p><em>Report Generated: ${new Date().toLocaleString()}</em></p>\n  </div>\n</body>\n</html>\n`;\n\nreturn [{\n  json: {\n    htmlBody: htmlContent,\n    count: allItems.length\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "8ccb0254-0188-4d4b-97c1-ba55638a7c83",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6,
+              "triggerAtMinute": {}
+            }
+          ]
+        }
+      },
+      "id": "886734db-509f-4696-b8d9-0f97c1b15d6a",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1264,
+        0
+      ],
+      "notes": "Runs daily at 9 AM"
+    },
+    {
+      "parameters": {
+        "content": "⏰ DAILY BRIEFING\n━━━━━━━━━━━━\nRuns at 8 AM IST\nFetches competitor news\n\n✓ Monitor 10+ competitors\n✓ Real-time alerts\n✓ Daily executive briefing",
+        "height": 176,
+        "width": 208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1344,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "acfe67cf-05ab-4951-b641-87aa17e6d852",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "📰 NEWS AGGREGATION\n━━━━━━━━━━━━\nMonitors multiple sources:\n\n• Tech news (TechCrunch)\n• Business (Reuters)\n• Industry reports\n• Product launches\n• M&A activity",
+        "height": 192,
+        "width": 208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        -224
+      ],
+      "id": "565265b5-d1e5-4667-9750-24a07a33e2e8",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "📝 CEO BRIEF WRITER\n━━━━━━━━━━━\nGenerates executive summary\n\nOutput format:\n• Threat level: HIGH/MED/LOW\n• Strategic impact\n• Recommended actions\n• Market implications",
+        "height": 224,
+        "width": 208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -784,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "ac657f6c-1778-46b2-aa4b-2a278d95f56f",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "📧 EXECUTIVE BRIEFING\n━━━━━━━━━━━━\nSends formatted email\n\nTo: C-suite executives\n\nContains:\n• Daily threat summary\n• Actionable insights\n• Competitor positioning\n• Market alerts",
+        "height": 240
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        160,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "4c106985-ebea-4846-b127-78895b656933",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "📊 INTELLIGENCE LOG\n━━━━━━━━━━━━\nArchives all intel\n\nHistorical tracking:\n• Threat patterns\n• Competitor trends\n• Market shifts\n• Opportunity pipeline",
+        "height": 208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -400,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "df3d73d6-2cb2-4b8b-b728-1002d7065b60",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "ChatGPT Business Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ChatGPT Business Analyst": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Get Competitors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Get Competitors": {
+      "main": [
+        [
+          {
+            "node": "If (threat_level high)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If (threat_level high)": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Send Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ec52261f-d207-42cd-a56a-5ee52495adb9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5a05beea6514ee76314ca0c694aefb3427d1c3caa2c7891257a1c01c0d992096"
+  },
+  "id": "k14wdmH6muTyVyeS",
+  "tags": []
+}

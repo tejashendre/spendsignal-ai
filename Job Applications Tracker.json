@@ -1,0 +1,268 @@
+{
+  "name": "Job Applications Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Action: Appends parsed date, company, role, and follow-up date to Google Sheet",
+        "height": 80,
+        "width": 224
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        160,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "09a5f0f2-ad00-4e53-9c02-4cf8a461024d",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Action: Creates a 5-day follow-up event in Google Calendar",
+        "height": 80,
+        "width": 176
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        432,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "d90a94b9-430f-4f58-86b1-af7b8ceed6fa",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Trigger: Fires when a new “application” or “bewerbung” email arrives",
+        "height": 80,
+        "width": 208
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -272,
+        16
+      ],
+      "typeVersion": 1,
+      "id": "829fe981-f2e9-480c-aef4-b1d320148a5f",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "subject:(application OR applying OR bewerbung)",
+          "readStatus": "read"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "32fd3798-6ea6-4318-bec7-501533924d90",
+      "name": "📧 Trigger: Job Application Email",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "pa4n5XwOrtYn8xax",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/1-cbeIfVAjBarOZk4T-c8aG_myaCJuXycOE4tExKHI78/edit?usp=drivesdk",
+          "__regex": "https:\\/\\/(?:drive|docs)\\.google\\.com(?:\\/.*|)\\/d\\/([0-9a-zA-Z\\-_]+)(?:\\/.*|)"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1523029975,
+          "mode": "list",
+          "cachedResultName": "job_application_tracker_template",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-cbeIfVAjBarOZk4T-c8aG_myaCJuXycOE4tExKHI78/edit#gid=1523029975"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subject": "={{ $json.subject }}",
+            "date_received": "={{ $json.date.split('T')[0] }}",
+            "role": "={{\n  $json.subject.includes(' as ') \n    ? $json.subject.split(' as ')[1].split(' (')[0].trim() \n    : ($json.subject.includes(' als ') \n        ? $json.subject.split(' als ')[1].split(' \\\\(')[0].trim() \n        : 'Unknown Role')\n}}",
+            "company": "={{ \n  $json.subject.includes(' at ') \n    ? $json.subject.split(' at ')[1].split(' as ')[0].trim() \n    : ($json.subject.includes(' bei ') \n        ? $json.subject.split(' bei ')[1].split(' als ')[0].trim() \n        : 'Unknown Company') \n}}",
+            "from_email": "={{ $json.from.value[0].address }}",
+            "follow_up_date": "={{ $now.plus({ days: 5 }).format('DD') }}"
+          },
+          "matchingColumns": [
+            "mailbox_label"
+          ],
+          "schema": [
+            {
+              "id": "date_received",
+              "displayName": "date_received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "from_email",
+              "displayName": "from_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "follow_up_date",
+              "displayName": "follow_up_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "mailbox_label",
+              "displayName": "mailbox_label",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "110dd2a3-5848-48e1-bd0d-526eddccc8fe",
+      "name": "🗒️ Append: Job Applications Sheet",
+      "alwaysOutputData": false,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RNOsb9yY6vJHIZAl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "tejas.hendre@edu.escp.eu",
+          "mode": "id"
+        },
+        "start": "={{$json.follow_up_date}} 09:00",
+        "end": "={{$json.follow_up_date}} 09:30",
+        "additionalFields": {
+          "description": "=Follow up on job application to {{$json.company}} for {{$json.role}}. Applied on {{$json.date_received}}.",
+          "summary": "=Follow up: {{$json.company}} – {{$json.role}}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "9fccd209-5d9c-4118-a0c7-d3add76e797c",
+      "name": "⏰ Create: Follow-Up Reminder",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "9XBdR8GMur4I5TBZ",
+          "name": "Google Calendar account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "📧 Trigger: Job Application Email": {
+      "main": [
+        [
+          {
+            "node": "🗒️ Append: Job Applications Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🗒️ Append: Job Applications Sheet": {
+      "main": [
+        [
+          {
+            "node": "⏰ Create: Follow-Up Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5f70c83f-7ebf-463e-8e95-2f6bc4e0b778",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5a05beea6514ee76314ca0c694aefb3427d1c3caa2c7891257a1c01c0d992096"
+  },
+  "id": "tzL6Xnrz8ExNse5y",
+  "tags": []
+}

@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The New Loyalty - Master's Thesis | Tejas Hendre</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --escp-blue: #0071e3;
+            --escp-blue-dark: #0052CC;
+            --escp-blue-light: #2997ff;
+            --apple-gray-2: #424245;
+            --apple-gray-3: #86868b;
+            --apple-orange: #ff9500;
+            --apple-bg: #fbfbfd;
+            --apple-white: #ffffff;
+            --shadow: 0 4px 16px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-snap-type: y mandatory;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #1d1d1f;
+            background: var(--apple-bg);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .slide {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            position: relative;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+        }
+
+        .slide-content {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* ESCP LOGO - BOTTOM RIGHT CORNER */
+        .escp-watermark {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 2rem;
+            z-index: 999;
+            opacity: 0.6;
+            transition: opacity 0.3s ease;
+        }
+        .escp-watermark:hover { opacity: 1; }
+        .escp-watermark-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--escp-blue);
+            letter-spacing: 0.15em;
+        }
+
+        /* SLIDE CREDIT */
+        .slide-credit {
+            position: fixed;
+            left: 2rem;
+            bottom: 1.5rem;
+            z-index: 999;
+            opacity: 0.26;
+            transform: scale(0.72);
+            transform-origin: left bottom;
+            transition: opacity 0.22s ease, transform 0.18s ease, color 0.18s ease;
+            pointer-events: auto;
+        }
+        .slide-credit-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            color: var(--apple-gray-3);
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            -webkit-font-smoothing: antialiased;
+        }
+        .slide-credit:hover,
+        .slide-credit:focus,
+        .slide-credit:focus-visible { opacity: 0.96; transform: scale(1); }
+        @media (hover:none) and (pointer:coarse){
+            .slide-credit{opacity:.36;transform:scale(.85)}
+            .slide-credit:active{opacity:.96;transform:scale(1)}
+        }
+
+        /* Fade-in */
+        .fade-in { animation: fadeIn 0.8s ease-out; }
+        @keyframes fadeIn { from {opacity:0;transform:translateY(20px)} to {opacity:1;transform:translateY(0)} }
+
+        /* Theme prevalence */
+        .theme-prevalence{display:flex;flex-direction:column;gap:1rem;margin:2rem 0}
+        .theme-item{display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid rgba(0,0,0,.1)}
+        .theme-label{font-weight:500;font-size:1.05rem;color:var(--apple-gray-2)}
+        .theme-indicator{display:flex;align-items:center;gap:.5rem}
+        .theme-dot{width:12px;height:12px;border-radius:50%;background:var(--escp-blue);opacity:.5}
+        .theme-dot.full{opacity:1}
+
+        /* Hide cursor in fullscreen when idle */
+        .hide-cursor, .hide-cursor * { cursor: none !important; }
+
+        /* Hover niceties */
+        .text-content, .quote-box, .implication-card, .stat-box, .image-container { transition: all .3s cubic-bezier(.4,0,.2,1); }
+        .text-content:hover { transform: translateY(-3px); }
+        .quote-box:hover { transform: translateX(5px); box-shadow: 0 8px 24px rgba(0,113,227,.15); }
+        .implication-card:hover { transform: translateY(-5px); box-shadow: 0 12px 32px rgba(0,113,227,.15); }
+        .stat-box:hover { transform: scale(1.05); box-shadow: 0 8px 24px rgba(0,113,227,.12); }
+        .image-container:hover { transform: scale(1.02); box-shadow: 0 16px 48px rgba(0,0,0,.2); }
+        .image-container:hover img { transform: scale(1.05); }
+        .badge:hover { transform: scale(1.1); }
+
+        /* Dots */
+        .progress-dots{position:fixed;right:2rem;top:50%;transform:translateY(-50%);z-index:1000;display:flex;flex-direction:column;gap:.6rem;opacity:1;transition:opacity .5s ease}
+        .progress-dots.hide{opacity:0}
+        .progress-dot{width:12px;height:12px;border-radius:50%;background:rgba(0,113,227,.3);transition:all .3s ease;cursor:pointer}
+        .progress-dot:hover{background:var(--escp-blue);transform:scale(1.2)}
+        .progress-dot.active{background:var(--escp-blue);transform:scale(1.4);box-shadow:0 0 12px rgba(0,113,227,.6)}
+
+        /* Hero */
+        .hero-slide{background:linear-gradient(135deg,var(--escp-blue-dark) 0%,var(--escp-blue) 50%,var(--escp-blue-light) 100%);color:#fff;text-align:center}
+        .hero-slide h1{font-size:4rem;font-weight:700;margin-bottom:1rem;line-height:1.05;letter-spacing:-.025em;transition:transform .3s ease}
+        .hero-slide h1:hover{transform:scale(1.02)}
+        .hero-slide .subtitle{font-size:1.5rem;font-weight:400;margin-bottom:2rem;opacity:.92}
+        .hero-meta{font-size:1rem;margin:.5rem 0;opacity:.85}
+        .escp-logo{margin-top:2rem;font-size:1.2rem;font-weight:600;letter-spacing:.12em;opacity:.7}
+
+        .visual-slide{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;align-items:center}
+        .visual-slide.reverse{direction:rtl}
+        .visual-slide.reverse>*{direction:ltr}
+
+        .text-content h2{font-size:2.3rem;font-weight:700;color:#1d1d1f;margin-bottom:.7rem;line-height:1.1}
+        .text-content h3{font-size:1.2rem;color:var(--apple-gray-2);margin-bottom:1.2rem;font-weight:500}
+        .text-content p{font-size:1.05rem;line-height:1.7;color:var(--apple-gray-2);margin-bottom:1rem}
+
+        .quote-box{background:#fff;border-left:4px solid var(--escp-blue);padding:1.8rem;margin:1.2rem 0;border-radius:12px;box-shadow:var(--shadow)}
+        .quote-author{font-size:.9rem;color:var(--escp-blue);text-align:right;font-weight:600}
+
+        .image-container{position:relative;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-lg)}
+        .image-container img{width:100%;height:auto;display:block;transition:transform .5s ease}
+        .image-overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(0,0,0,.7),transparent);color:#fff;padding:1.2rem;font-size:.95rem}
+
+        .central-slide{text-align:center;padding:3rem 2rem}
+        .central-message{font-size:4.5rem;font-weight:800;background:linear-gradient(135deg,var(--escp-blue),var(--apple-orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:1.2rem;line-height:1.05;transition:transform .3s ease}
+        .central-message:hover{transform:scale(1.02)}
+        .central-subtitle{font-size:1.6rem;color:var(--apple-gray-2);font-weight:400}
+
+        .implications-container{display:grid;grid-template-columns:1fr 1fr;gap:3rem;margin-top:2rem;align-items:start}
+        .implications-content{background:#fff;padding:2rem;border-radius:16px;box-shadow:var(--shadow);transition:all .3s ease}
+        .implications-content:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+        .implications-visual{display:flex;flex-direction:column;gap:1.5rem}
+        .visual-element{background:linear-gradient(135deg,rgba(0,113,227,.05),rgba(255,149,0,.05));padding:1.5rem;border-radius:12px;text-align:center;transition:all .3s ease}
+        .visual-element:hover{transform:scale(1.03);box-shadow:var(--shadow)}
+        .visual-element i{font-size:3rem;color:var(--escp-blue);margin-bottom:.8rem}
+        .visual-element h4{font-size:1.1rem;color:#1d1d1f;font-weight:600}
+        .visual-element p{font-size:.9rem;color:var(--apple-gray-3);margin-top:.4rem}
+
+        .implications-grid{display:grid;grid-template-columns:1fr 1fr;gap:2rem;margin-top:2rem}
+        .implication-card{background:#fff;padding:2rem;border-radius:16px;box-shadow:var(--shadow)}
+        .implication-card h3{font-size:1.5rem;color:#1d1d1f;margin-bottom:1.2rem;font-weight:700}
+        .implication-card ul{list-style:none}
+        .implication-card li{font-size:1.05rem;margin-bottom:1rem;padding-left:1.5rem;position:relative;color:var(--apple-gray-2)}
+        .implication-card li:before{content:'→';position:absolute;left:0;color:var(--escp-blue);font-weight:700}
+
+        /* Thank you */
+        .thank-you-slide{background:linear-gradient(135deg,var(--escp-blue-dark) 0%,var(--escp-blue) 50%,var(--escp-blue-light) 100%);color:#fff;text-align:center}
+        .thank-you-slide h1{font-size:4rem;font-weight:700;margin-bottom:1.2rem}
+        .thank-you-meta{font-size:1.1rem;margin:.7rem 0;opacity:.85}
+        .thank-you-slide p{font-size:1.4rem;margin-top:2rem;font-weight:400}
+
+        .badge{display:inline-block;background:var(--escp-blue);color:#fff;padding:.35rem 1rem;border-radius:20px;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1rem;transition:transform .2s ease}
+
+        .icon-feature{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
+        .icon-feature i{font-size:1.6rem;color:var(--escp-blue)}
+
+        .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;margin-top:1.5rem}
+        .stat-box{background:#fff;padding:1.5rem;border-radius:12px;text-align:center;box-shadow:var(--shadow)}
+        .stat-number{font-size:2.2rem;font-weight:700;color:var(--escp-blue)}
+        .stat-label{font-size:.85rem;color:var(--apple-gray-3);margin-top:.4rem}
+
+        /* Research gap / details */
+        .research-gap-box{background:#fff3cd;border-left:4px solid #ffc107;padding:1.5rem;margin:1.2rem 0;border-radius:8px;box-shadow:var(--shadow)}
+        .research-gap-box p{font-size:1rem;color:#856404;margin-bottom:0;font-weight:500}
+        .technical-detail{background:rgba(0,113,227,.05);padding:.8rem 1rem;border-radius:8px;margin:.8rem 0;border-left:3px solid var(--escp-blue)}
+        .technical-detail p{font-size:.9rem;color:var(--apple-gray-2);margin-bottom:0;font-style:italic}
+        .theory-badge{display:inline-block;background:var(--apple-orange);color:#fff;padding:.25rem .8rem;border-radius:12px;font-size:.7rem;font-weight:600;margin-right:.5rem;margin-bottom:.5rem}
+
+        /* Flow mini-diagram (Slide 3) */
+        .flow-diagram{margin-top:1rem;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:1rem 1.2rem}
+        .flow-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:nowrap}
+        .flow-step{flex:1 1 0;min-width:0;background:linear-gradient(135deg,rgba(0,113,227,.06),rgba(255,149,0,.06));border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:.9rem;text-align:center;box-shadow:var(--shadow);animation:fadeIn .6s ease-out both}
+        .flow-step i{display:block;font-size:1.4rem;color:var(--escp-blue);margin-bottom:.35rem}
+        .flow-step .label{font-weight:600;font-size:.95rem;color:#1d1d1f}
+        .flow-arrow{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:rgba(0,113,227,.08);display:grid;place-items:center;box-shadow:var(--shadow);animation:fadeIn .6s ease-out both}
+        .flow-arrow i{color:var(--escp-blue)}
+
+        /* Concept map (its own slide) */
+        .concept-map{margin-top:2.2rem;background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:1.2rem 1.2rem 1rem}
+        .concept-title{font-size:1.2rem;font-weight:700;color:#1d1d1f;text-align:center;margin-bottom:1rem}
+        .concept-grid{display:grid;grid-template-columns:1fr 40px 1fr 40px 1fr 40px 1fr;align-items:center;gap:.6rem}
+        .concept-node{background:linear-gradient(135deg,rgba(0,113,227,.06),rgba(255,149,0,.06));border:1px solid rgba(0,0,0,.06);border-radius:12px;text-align:center;padding:.9rem .7rem;font-weight:600;color:#1d1d1f;box-shadow:var(--shadow);animation:fadeIn .6s ease-out both}
+        .concept-arrow{display:grid;place-items:center;animation:fadeIn .6s ease-out both}
+        .concept-arrow i{color:var(--escp-blue)}
+        .concept-subgrid{margin-top:1rem;display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+        .concept-subnode{background:rgba(0,113,227,.05);border-left:3px solid var(--escp-blue);border-radius:10px;padding:.8rem;font-size:.95rem;color:var(--apple-gray-2);animation:fadeIn .6s ease-out both}
+
+        /* Print */
+        @media print{
+            @page{size:landscape;margin:1cm;bleed:0}
+            *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
+            html,body{height:auto !important;overflow:visible !important;scroll-snap-type:none !important}
+            .slide{display:block !important;min-height:auto !important;height:auto !important;page-break-after:always !important;page-break-inside:avoid !important;padding:1.2cm !important;box-sizing:border-box !important}
+            .slide-content{page-break-inside:avoid !important}
+            .progress-dots,.progress-dots *{display:none !important}
+            .escp-watermark,.slide-credit{position:fixed !important;z-index:999 !important;opacity:.5 !important}
+            .hero-slide,.thank-you-slide{background:linear-gradient(135deg,#0052CC 0%,#0071e3 50%,#2997ff 100%) !important}
+            img{max-width:100% !important;max-height:70vh !important;height:auto !important;display:block !important;object-fit:contain !important}
+            .image-container{page-break-inside:avoid !important;max-height:75vh !important;overflow:hidden !important}
+            .implication-card,.stat-box,.image-container,.visual-element{box-shadow:none !important}
+        }
+
+        @media (max-width:768px){
+            .visual-slide,.implications-container,.implications-grid,.stats-grid{grid-template-columns:1fr}
+            .visual-slide.reverse{direction:ltr}
+            .hero-slide h1{font-size:2rem}
+            .escp-watermark{bottom:1rem;right:1rem}
+            .concept-grid{grid-template-columns:1fr}
+        }
+
+        /* Fullscreen helper */
+        html.no-scroll, body.no-scroll { -ms-overflow-style:none; scrollbar-width:none; }
+        html.no-scroll::-webkit-scrollbar, body.no-scroll::-webkit-scrollbar { width:0; height:0; }
+    </style>
+</head>
+<body>
+    <!-- ESCP LOGO - BOTTOM RIGHT -->
+    <div class="escp-watermark"><div class="escp-watermark-text">ESCP</div></div>
+
+    <!-- SLIDE CREDIT -->
+    <div class="slide-credit" tabindex="0" aria-label="Copyright Tejas Hendre">
+        <div class="slide-credit-text">© Tejas Hendre</div>
+    </div>
+
+    <div class="progress-dots" id="progressDots"></div>
+
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide hero-slide">
+        <div class="slide-content">
+            <h1>The New Loyalty</h1>
+            <div class="subtitle">Moonlighting and the Redefinition of Trust for India's Gen Z Workforce</div>
+            <div class="hero-meta">Tejas Kishor Hendre</div>
+            <div class="hero-meta">MSc in Digital Project Management & Consulting</div>
+            <div class="hero-meta">Supervisor: Prof. Dr. Petros Chamakiotis</div>
+            <div class="escp-logo">ESCP BUSINESS SCHOOL</div>
+        </div>
+    </section>
+
+    <!-- SLIDE 2: INTRODUCTION -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide">
+                <div class="text-content">
+                    <span class="badge">Introduction</span>
+                    <h2>A War Over Loyalty</h2>
+                    <h3>Traditional Expectations vs. Modern Precarity</h3>
+                    <p>In today's India, a quiet war is fought over loyalty's meaning.</p>
+                    <p><strong>Organisations:</strong> Traditional values, exclusive commitment demanded.</p>
+                    <p><strong>Gen Z:</strong> Navigating layoffs, inflation, AI disruption.</p>
+                    <p>The old deal is broken.</p>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1573497620053-ea5300f94f21?w=800&h=600&fit=crop" alt="Indian professionals" />
+                    <div class="image-overlay">Generational clash over workplace loyalty</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 3: RESEARCH QUESTION (with mini-diagram) -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide reverse">
+                <div class="text-content">
+                    <span class="badge">Research Question</span>
+                    <h2>The Central Question</h2>
+                    <div class="quote-box">
+                        <p>How do economic pressures and cultural norms shape moonlighting practices among Gen Z professionals in hybrid work environments in Mumbai?</p>
+                    </div>
+                    <div class="research-gap-box">
+                        <p><strong>Research Gap:</strong> Most studies focus on IT sector & employer perspective. Missing: Gen Z voices in Mumbai's unique context.</p>
+                    </div>
+                    <div class="icon-feature">
+                        <i class="fas fa-users"></i>
+                        <p><strong>10 Gen Z professionals</strong> in Mumbai (5 moonlighting, 5 not)</p>
+                    </div>
+                    <div class="icon-feature">
+                        <i class="fas fa-microphone"></i>
+                        <p><strong>In-depth qualitative interviews</strong></p>
+                    </div>
+
+                    <div class="flow-diagram fade-in" aria-label="Method flow">
+                        <div class="flow-row">
+                            <div class="flow-step" style="animation-delay:.05s">
+                                <i class="fa-solid fa-indian-rupee-sign" aria-hidden="true"></i>
+                                <div class="label">Economic Pressures</div>
+                            </div>
+                            <div class="flow-arrow" style="animation-delay:.15s" aria-hidden="true">
+                                <i class="fa-solid fa-arrow-right-long"></i>
+                            </div>
+                            <div class="flow-step" style="animation-delay:.25s">
+                                <i class="fa-solid fa-people-group" aria-hidden="true"></i>
+                                <div class="label">Cultural Norms</div>
+                            </div>
+                            <div class="flow-arrow" style="animation-delay:.35s" aria-hidden="true">
+                                <i class="fa-solid fa-arrow-right-long"></i>
+                            </div>
+                            <div class="flow-step" style="animation-delay:.45s">
+                                <i class="fa-solid fa-briefcase" aria-hidden="true"></i>
+                                <div class="label">Moonlighting Behaviors</div>
+                            </div>
+                            <div class="flow-arrow" style="animation-delay:.55s" aria-hidden="true">
+                                <i class="fa-solid fa-arrow-right-long"></i>
+                            </div>
+                            <div class="flow-step" style="animation-delay:.65s">
+                                <i class="fa-solid fa-handshake" aria-hidden="true"></i>
+                                <div class="label">New Loyalty Model</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&h=600&fit=crop" alt="Mumbai professionals" />
+                    <div class="image-overlay">Gen Z in Mumbai's hybrid work culture</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE: METHODOLOGY -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide">
+                <div class="text-content">
+                    <span class="badge">Methodology</span>
+                    <h2>How I Found the Answers</h2>
+                    <h3>Rigorous Qualitative Research Design</h3>
+                    
+                    <div class="icon-feature">
+                        <i class="fas fa-search"></i>
+                        <p><strong>Interpretivist Philosophy</strong> - Understanding lived experiences and meaning-making</p>
+                    </div>
+                    <div class="icon-feature">
+                        <i class="fas fa-project-diagram"></i>
+                        <p><strong>Multiple Case Study Design</strong> - 10 individual Gen Z professionals as holistic cases</p>
+                    </div>
+                    <div class="icon-feature">
+                        <i class="fas fa-code"></i>
+                        <p><strong>Thematic Analysis</strong> - Braun & Clarke's 6-phase reflexive approach</p>
+                    </div>
+                    <div class="icon-feature">
+                        <i class="fas fa-balance-scale"></i>
+                        <p><strong>Theoretical Frameworks:</strong> Hofstede's Cultural Dimensions, Boundary Theory, Digital Readiness</p>
+                    </div>
+                    
+                    <div class="technical-detail">
+                        <p><strong>Data Collection:</strong> 10 semi-structured interviews (15-40 mins each), video-recorded, AI-transcribed with manual verification</p>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&h=600&fit=crop" alt="Research methodology" />
+                    <div class="image-overlay">Rigorous qualitative research design</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 4: CONTEXT -->
+    <section class="slide">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <span class="badge">Context</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">Why Mumbai? Why Gen Z?</h2>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-number">20M+</div>
+                    <div class="stat-label">Mumbai Population</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number">₹70K+</div>
+                    <div class="stat-label">Monthly Rent (1BHK)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number">32%</div>
+                    <div class="stat-label">Gen Z Workforce</div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 2.5rem; max-width: 900px; margin-left: auto; margin-right: auto;">
+                <p style="font-size: 1.1rem; line-height: 1.7; color: #424245; margin-bottom: 0.8rem;">
+                    <strong>Mumbai:</strong> India's most expensive city with acute economic pressures.
+                    <span class="theory-badge">Digital Readiness</span>
+                </p>
+                <p style="font-size: 1.1rem; line-height: 1.7; color: #424245;">
+                    <strong>Gen Z (1997-2012):</strong> Entered workforce during COVID-19, layoffs, and AI disruption.
+                    <span class="theory-badge">Hofstede's Dimensions</span>
+                </p>
+            </div>
+            
+            <div class="technical-detail" style="margin-top: 1.5rem;">
+                <p><strong>Theoretical Context:</strong> Mumbai represents high digital readiness ecosystem where technological barriers are minimized, allowing isolation of economic and cultural variables</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 5: FINDING 1 -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide">
+                <div class="text-content">
+                    <span class="badge">Finding 1</span>
+                    <h2>Unrelenting Economic Push</h2>
+                    <h3>Survival + Aspiration</h3>
+                    <p>Economic pressure was the <strong>foundational reality</strong> for every participant.</p>
+                    <p>Mumbai rent consumes 40-50% of income.</p>
+                    <div class="quote-box">
+                        <p>"My second job funds extras my main salary doesn't."</p>
+                        <div class="quote-author">— Arjun, Finance</div>
+                    </div>
+                    <p>Accelerating financial goals.</p>
+                    
+                    <div class="technical-detail">
+                        <p><strong>Analytical Insight:</strong> Universal theme across all 10 participants - both moonlighters and non-moonlighters articulated the same economic pressures</p>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=800&h=600&fit=crop" alt="Financial planning" />
+                    <div class="image-overlay">Economic realities driving dual employment</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 6: FINDING 2 -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide reverse">
+                <div class="text-content">
+                    <span class="badge">Finding 2</span>
+                    <h2>Hybrid Work Paradox</h2>
+                    <h3>Enabler & Conflict Source</h3>
+                    <p>Hybrid work was the <strong>indispensable enabler</strong>.</p>
+                    <p>2-3 hour Mumbai commute became reinvested time.</p>
+                    <div class="quote-box">
+                        <p>"Boundary creep: both jobs bleed together if not strict."</p>
+                        <div class="quote-author">— Vikram, Architect</div>
+                    </div>
+                    <p>Home = 24/7 office extension.</p>
+                    
+                    <div class="technical-detail">
+                        <p><strong>Theoretical Context:</strong> Boundary Theory - Managing boundaries between "Job A," "Job B," and "Personal Life"</p>
+                    </div>
+                    <div class="technical-detail">
+                        <p><strong>Analytical Insight:</strong> Emergent theme from boundary management strategies - participants became sophisticated architects of their time and space</p>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1588196749597-9ff075ee6b5b?w=800&h=600&fit=crop" alt="Work from home" />
+                    <div class="image-overlay">Hybrid work: Freedom meets boundary creep</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 7: FINDING 3 -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide">
+                <div class="text-content">
+                    <span class="badge">Finding 3</span>
+                    <h2>The Trust Deficit</h2>
+                    <h3>Loyalty Redefined</h3>
+                    <p><strong>Deep disconnect</strong> in loyalty's meaning.</p>
+                    <p>Companies demand loyalty but offer no security.</p>
+                    <div class="quote-box">
+                        <p>"Older: single-employer focus. Younger: outcomes—deliver, you're loyal."</p>
+                        <div class="quote-author">— Vikram, Architect</div>
+                    </div>
+                    <p>"New Loyalty" = performance commitment.</p>
+                    
+                    <div class="technical-detail">
+                        <p><strong>Theoretical Context:</strong> Hofstede's Cultural Dimensions - Clash between traditional collectivism and Gen Z individualism</p>
+                    </div>
+                    <div class="technical-detail">
+                        <p><strong>Analytical Insight:</strong> Core relational conflict identified through discourse analysis - "Calculus of Disclosure" as strategic risk management</p>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1556761175-4b46a572b786?w=800&h=600&fit=crop" alt="Trust" />
+                    <div class="image-overlay">Generational clash over loyalty</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 8: FINDING 4 -->
+    <section class="slide">
+        <div class="slide-content">
+            <div class="visual-slide reverse">
+                <div class="text-content">
+                    <span class="badge">Finding 4</span>
+                    <h2>Personal Calculus</h2>
+                    <h3>Two Strategic Paths</h3>
+                    <p><strong>Moonlighters:</strong> Portfolio Self—diversified, resilient.</p>
+                    <p><strong>Non-moonlighters:</strong> Focused mastery—deep expertise.</p>
+                    <div class="quote-box">
+                        <p>"If it hurts primary performance, I wouldn't do it."</p>
+                        <div class="quote-author">— Priya, Finance</div>
+                    </div>
+                    <p>Both equally strategic.</p>
+                    
+                    <div class="technical-detail">
+                        <p><strong>Analytical Insight:</strong> Comparative analysis revealed two distinct strategic paradigms - both rational responses to the same pressures</p>
+                    </div>
+                </div>
+                <div class="image-container">
+                    <img src="https://images.unsplash.com/photo-1552664730-d307ca884978?w=800&h=600&fit=crop" alt="Career paths" />
+                    <div class="image-overlay">Two paths, one goal: staying relevant</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SLIDE 9: KEY INSIGHTS (clean) -->
+    <section class="slide fade-in">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <span class="badge">Key Insights</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">What I Discovered</h2>
+            </div>
+            <div class="implications-grid">
+                <div class="implication-card">
+                    <h3>Moonlighters</h3>
+                    <ul>
+                        <li>Hybrid work enabler</li>
+                        <li>Portfolio careers</li>
+                        <li>Performance-based loyalty</li>
+                        <li>Boundary management critical</li>
+                    </ul>
+                </div>
+                <div class="implication-card">
+                    <h3>Non-Moonlighters</h3>
+                    <ul>
+                        <li>Deep expertise advantage</li>
+                        <li>Focused mastery</li>
+                        <li>Performance guardrails</li>
+                        <li>Vertical growth focus</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="theme-prevalence" style="margin-top: 2rem;">
+                <h3 style="text-align: center; margin-bottom: 1rem;">Universal Themes Across All Participants</h3>
+                <div class="theme-item">
+                    <div class="theme-label">Economic Pressure Recognition</div>
+                    <div class="theme-indicator">
+                        <div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div>
+                    </div>
+                </div>
+                <div class="theme-item">
+                    <div class="theme-label">Hybrid Work as Enabler</div>
+                    <div class="theme-indicator">
+                        <div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot"></div><div class="theme-dot"></div><div class="theme-dot"></div>
+                    </div>
+                </div>
+                <div class="theme-item">
+                    <div class="theme-label">Loyalty Redefinition</div>
+                    <div class="theme-indicator">
+                        <div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot full"></div><div class="theme-dot"></div><div class="theme-dot"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- NEW SLIDE: VISUAL SYNTHESIS (separate, before Core Argument) -->
+    <section class="slide fade-in">
+        <div class="slide-content">
+            <div style="text-align:center; margin-bottom:1.6rem;">
+                <span class="badge">Visual Synthesis</span>
+                <h2 style="font-size:2.3rem; color:#1d1d1f;">How the Findings Connect</h2>
+            </div>
+            <div class="concept-map" aria-label="Concept map synthesis">
+                <div class="concept-title">Flow from Pressures → Practices → Perceptions → Choices</div>
+                <div class="concept-grid">
+                    <div class="concept-node" style="animation-delay:.05s">ECONOMIC PUSH</div>
+                    <div class="concept-arrow" style="animation-delay:.15s" aria-hidden="true"><i class="fa-solid fa-arrow-right-long"></i></div>
+                    <div class="concept-node" style="animation-delay:.25s">HYBRID WORK PARADOX</div>
+                    <div class="concept-arrow" style="animation-delay:.35s" aria-hidden="true"><i class="fa-solid fa-arrow-right-long"></i></div>
+                    <div class="concept-node" style="animation-delay:.45s">TRUST DEFICIT</div>
+                    <div class="concept-arrow" style="animation-delay:.55s" aria-hidden="true"><i class="fa-solid fa-arrow-right-long"></i></div>
+                    <div class="concept-node" style="animation-delay:.65s">PERSONAL CALCULUS</div>
+                </div>
+                <div class="concept-subgrid">
+                    <div class="concept-subnode" style="animation-delay:.75s"><strong>↓ Relevance Pressure:</strong> Constant upskilling, performance intensity</div>
+                    <div class="concept-subnode" style="animation-delay:.85s"><strong>↓ New Loyalty Model:</strong> Outcomes over exclusivity</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CORE ARGUMENT (now after Visual Synthesis) -->
+    <section class="slide central-slide">
+        <div class="slide-content">
+            <span class="badge">Core Argument</span>
+            <div class="central-message">Relentlessly Relevant</div>
+            <div class="central-subtitle">Existential Necessity for Gen Z</div>
+            <div style="max-width: 800px; margin: 2.5rem auto; text-align: left;">
+                <p style="font-size: 1.2rem; line-height: 1.7; color: #424245; margin-bottom: 1rem;">
+                    Mumbai Gen Z survival requires being <strong>relentlessly relevant</strong>.
+                </p>
+                <p style="font-size: 1.2rem; line-height: 1.7; color: #424245;">
+                    Perfect storm of disruption. Standing still impossible. <strong>Constant evolution = existential</strong>.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- IMPLICATIONS - LEADERS -->
+    <section class="slide">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <span class="badge">Implications</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">For Leaders</h2>
+            </div>
+            <div class="implications-container">
+                <div class="implications-content">
+                    <h3 style="font-size: 1.5rem; color: #1d1d1f; margin-bottom: 1.2rem; font-weight: 700;">Three Actions</h3>
+                    <ul style="list-style: none;">
+                        <li style="font-size: 1.05rem; margin-bottom: 1rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Permission with Guardrails</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">Zero-tolerance fails. Create performance boundaries.</span>
+                        </li>
+                        <li style="font-size: 1.05rem; margin-bottom: 1rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Address Root Causes</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">Fix compensation & growth opportunities.</span>
+                        </li>
+                        <li style="font-size: 1.05rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Build Trust</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">Acknowledge pressures. Create safety.</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="implications-visual">
+                    <div class="visual-element">
+                        <i class="fas fa-shield-alt"></i>
+                        <h4>Policy Shift</h4>
+                        <p>Flexible frameworks</p>
+                    </div>
+                    <div class="visual-element">
+                        <i class="fas fa-chart-line"></i>
+                        <h4>Fair Compensation</h4>
+                        <p>Competitive pay</p>
+                    </div>
+                    <div class="visual-element">
+                        <i class="fas fa-handshake"></i>
+                        <h4>Trust Building</h4>
+                        <p>Open dialogue</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- IMPLICATIONS - GEN Z -->
+    <section class="slide">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <span class="badge">Implications</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">For Gen Z</h2>
+            </div>
+            <div class="implications-container">
+                <div class="implications-visual">
+                    <div class="visual-element">
+                        <i class="fas fa-star"></i>
+                        <h4>Excellence</h4>
+                        <p>Primary role focus</p>
+                    </div>
+                    <div class="visual-element">
+                        <i class="fas fa-brain"></i>
+                        <h4>AI Mastery</h4>
+                        <p>Continuous learning</p>
+                    </div>
+                    <div class="visual-element">
+                        <i class="fas fa-balance-scale"></i>
+                        <h4>Boundaries</h4>
+                        <p>Prevent burnout</p>
+                    </div>
+                </div>
+                <div class="implications-content">
+                    <h3 style="font-size: 1.5rem; color: #1d1d1f; margin-bottom: 1.2rem; font-weight: 700;">Three Priorities</h3>
+                    <ul style="list-style: none;">
+                        <li style="font-size: 1.05rem; margin-bottom: 1rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Prioritize Performance</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">Primary role = greatest leverage.</span>
+                        </li>
+                        <li style="font-size: 1.05rem; margin-bottom: 1rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Continuous Upskilling</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">AI mastery essential. Stay ahead.</span>
+                        </li>
+                        <li style="font-size: 1.05rem; padding-left: 1.5rem; position: relative; color: #424245;">
+                            <span style="position: absolute; left: 0; color: #0071e3; font-weight: 700;">→</span>
+                            <strong>Boundary Management</strong><br>
+                            <span style="font-size: 0.9rem; color: #86868b;">Prevent burnout. Health is invaluable.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTRIBUTION -->
+    <section class="slide">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <span class="badge">Contribution</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">What This Adds</h2>
+            </div>
+            <div style="max-width: 900px; margin: 0 auto;">
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-number">1</div>
+                        <div class="stat-label">Gen Z moonlighting depth</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number">2</div>
+                        <div class="stat-label">Hybrid work as enabler</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number">3</div>
+                        <div class="stat-label">Loyalty redefined</div>
+                    </div>
+                </div>
+                <p style="font-size: 1.1rem; line-height: 1.7; color: #424245; margin-top: 2rem; text-align: center;">
+                    Most research focuses on <strong>Western contexts</strong>. This study provides <strong>rich qualitative insights</strong> from India's most expensive city.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- LIMITATIONS & FUTURE RESEARCH -->
+    <section class="slide">
+        <div class="slide-content">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <span class="badge">Research Boundaries</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">Limitations & Future Research</h2>
+            </div>
+            <div class="implications-grid">
+                <div class="implication-card">
+                    <h3>Limitations</h3>
+                    <ul>
+                        <li>10 participants (depth over breadth)</li>
+                        <li>Mumbai-specific context</li>
+                        <li>Self-reported data</li>
+                        <li>Single time-point snapshot</li>
+                        <li>Qualitative (not generalizable)</li>
+                    </ul>
+                </div>
+                <div class="implication-card">
+                    <h3>Future Research</h3>
+                    <ul>
+                        <li>Quantitative validation at scale</li>
+                        <li>Comparative studies in other Indian cities</li>
+                        <li>Longitudinal tracking over 5-10 years</li>
+                        <li>Organisational leadership perspective</li>
+                        <li>Other sectors beyond IT</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- REFERENCES -->
+    <section class="slide">
+        <div class="slide-content references-section">
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <span class="badge">References</span>
+                <h2 style="font-size: 2.3rem; color: #1d1d1f;">Selected References</h2>
+            </div>
+            <div class="reference-item">Behera, B., Kapoor, A., Nayak, P., Usmani, A., & Vadi, V. (2023). The Rise of Moonlighting in India. <em>Splint International Journal of Professionals</em>.</div>
+            <div class="reference-item">Nafeesa, S., & Hassim, A. (2019). A Study on Precedents of Employee Moonlighting Intention. <em>International Journal of Geographical Information Science, 14</em>, 190-195.</div>
+            <div class="reference-item">Pandit, S., & Kamjula, N. (2025). Teachers' Moonlighting Impact on Job Performance. <em>International Journal of Global Research Innovations Technology</em>.</div>
+            <div class="reference-item">Chandrasekar, K., et al. (2025). Conciseness and Derivatives of Moonlighting Intentions. <em>Salud, Ciencia y Tecnología</em>.</div>
+            <p style="font-size: 0.9rem; color: #86868b; margin-top: 2rem; text-align: center;">
+                <em>Full reference list available in complete thesis document.</em>
+            </p>
+        </div>
+    </section>
+
+    <!-- THANK YOU (with closing insight) -->
+    <section class="slide thank-you-slide">
+        <div class="slide-content">
+            <h1>Thank You</h1>
+            <div class="thank-you-meta">Tejas Kishor Hendre</div>
+            <div class="thank-you-meta">tejas.hendre@edu.escp.eu</div>
+            <div class="thank-you-meta">MSc in Digital Project Management & Consulting</div>
+            <div class="thank-you-meta">ESCP Business School</div>
+            <p>I welcome your questions.</p>
+
+            <div class="quote-box" style="max-width: 900px; margin: 1.6rem auto 0; background: rgba(255,255,255,0.1); border-left-color:#fff;">
+                <p style="color:#fff;">“Loyalty is no longer measured by how long you stay, but by how well you perform while you’re here.”</p>
+                <div class="quote-author" style="color:#fff; opacity:0.9;">— Interview Participant #7</div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        const progressDots = document.getElementById('progressDots');
+        let hideTimer;
+
+        /* Fullscreen detection: toggle .no-scroll on <html> when in fullscreen (F11 or Fullscreen API) */
+        (function () {
+            const root = document.documentElement;
+
+            function isFullscreenBySize() {
+                try {
+                    const threshold = 4; // pixels tolerance
+                    if (typeof screen === 'undefined') return false;
+                    return Math.abs(window.innerHeight - screen.height) <= threshold || Math.abs(window.outerHeight - screen.height) <= threshold;
+                } catch (e) { return false; }
+            }
+
+            function updateNoScroll() {
+                const fsAPI = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+                const fsSize = isFullscreenBySize();
+                if (fsAPI || fsSize) root.classList.add('no-scroll');
+                else root.classList.remove('no-scroll');
+            }
+
+            document.addEventListener('fullscreenchange', updateNoScroll);
+            document.addEventListener('webkitfullscreenchange', updateNoScroll);
+            document.addEventListener('mozfullscreenchange', updateNoScroll);
+            window.addEventListener('resize', updateNoScroll);
+            window.addEventListener('orientationchange', updateNoScroll);
+            window.addEventListener('load', updateNoScroll);
+            document.addEventListener('visibilitychange', updateNoScroll);
+        })();
+
+        slides.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = 'progress-dot' + (i === 0 ? ' active' : '');
+            dot.onclick = () => slides[i].scrollIntoView({ behavior: 'smooth' });
+            progressDots.appendChild(dot);
+        });
+
+        function showDots() {
+            progressDots.classList.remove('hide');
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => { progressDots.classList.add('hide'); }, 400);
+        }
+
+        function updateDots() {
+            const scrollPos = window.scrollY + window.innerHeight / 2;
+            let active = 0;
+            slides.forEach((slide, i) => {
+                if (scrollPos >= slide.offsetTop && scrollPos < slide.offsetTop + slide.offsetHeight) active = i;
+            });
+            document.querySelectorAll('.progress-dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === active);
+            });
+            showDots();
+        }
+
+        window.addEventListener('scroll', updateDots);
+
+        document.addEventListener('keydown', (e) => {
+            const scrollPos = window.scrollY;
+            let current = 0;
+            slides.forEach((slide, i) => { if (scrollPos >= slide.offsetTop - 100) current = i; });
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                if (current < slides.length - 1) slides[current + 1].scrollIntoView({ behavior: 'smooth' });
+            }
+            if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                if (current > 0) slides[current - 1].scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+
+        showDots();
+    </script>
+    <script>
+    (function () {
+      const HIDE_DELAY = 800;
+      let idleTimer = null;
+
+      function isFullscreen() {
+        const apiFS = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+        let sizeFS = false;
+        try {
+          const tol = 4;
+          sizeFS = Math.abs(window.innerHeight - screen.height) <= tol || Math.abs((window.outerHeight || 0) - screen.height) <= tol;
+        } catch (e) {}
+        return apiFS || sizeFS;
+      }
+
+      function showCursor() { document.documentElement.classList.remove('hide-cursor'); }
+      function hideCursor() { if (isFullscreen()) document.documentElement.classList.add('hide-cursor'); }
+
+      function scheduleHide() {
+        showCursor();
+        clearTimeout(idleTimer);
+        if (isFullscreen()) idleTimer = setTimeout(hideCursor, HIDE_DELAY);
+      }
+
+      ['mousemove','mousedown','keydown','touchstart','wheel'].forEach(evt => {
+        window.addEventListener(evt, scheduleHide, { passive: true });
+      });
+
+      ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange'].forEach(evt => {
+        document.addEventListener(evt, () => { if (isFullscreen()) scheduleHide(); else showCursor(); });
+      });
+
+      window.addEventListener('resize', () => { if (!isFullscreen()) showCursor(); });
+      window.addEventListener('load', scheduleHide);
+    })();
+    </script>
+</body>
+</html>
