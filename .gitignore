@@ -14,3 +14,8 @@ __pycache__/
 
 # Streamlit local configurations
 .streamlit/
+
+# Non-project portfolio templates (HTML/JSON)
+*.html
+*.json
+
