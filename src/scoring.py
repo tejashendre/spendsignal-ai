@@ -1,78 +1,69 @@
-import os
-import sqlite3
-from datetime import datetime
+"""Scores each category by what its headlines say about cost and supply.
 
-# Database path
-DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
-DB_PATH = os.path.join(DB_DIR, 'spendsignal.db')
+Every headline is read as rising (dearer or harder to get), falling (cheaper or
+easing) or unclear. The score is the smoothed share of rising among the clear
+ones: 50 is balanced, 100 means nearly all of them point up. Below MIN_CLEAR
+clear headlines there is no score, because a handful of stories proves nothing.
+"""
+import re
 
-# Volatility weights reflecting macroeconomic impact & standard article frequencies
-CATEGORY_WEIGHTS = {
-    "Logistics": 15,            # Highly volatile due to global freight/strikes
-    "Cloud Software": 10,        # Impactful SaaS increases
-    "Energy": 20,                # High impact oil/gas/power market volatility
-    "Travel": 12,                # Airline strikes and travel surges
-    "Office Supplies": 6,        # Low baseline volatility
-    "Professional Services": 8,  # Linear services fee adjustments
-    "Marketing Spend": 10,       # High seasonal keyword auction fluctuations
-    "Hardware": 12               # Severe shortages drive exponential spikes
-}
+try:
+    from src.ingestion import SPEND_CATEGORIES, connect
+except ImportError:  # run as a script: python src/scoring.py
+    from ingestion import SPEND_CATEGORIES, connect
 
-BASE_NOISE_FLOOR = 15
+MIN_CLEAR = 5
+HIGH, MEDIUM = 70, 40
+
+RISING = re.compile(
+    r"\b(rise|rises|rising|rose|soar\w*|surg(e|es|ed|ing)|jump(s|ed|ing)?|spik(e|es|ed|ing)|climb\w*"
+    r"|hik(e|es|ed|ing)|increas(e|es|ed|ing)|higher|costlier|shortages?|strike|walkout|delays?|delayed"
+    r"|disrupt\w*|record high|squeeze\w*|skyrocket\w*|up \d[\d.]*%?)\b",
+    re.IGNORECASE,
+)
+FALLING = re.compile(
+    r"\b(fall|falls|falling|fell|drop(s|ped|ping)?|declin(e|es|ed|ing)|lower|eas(e|es|ed|ing)|cut|cuts"
+    r"|cheaper|slump\w*|plung(e|es|ed|ing)|tumbl(e|es|ed|ing)|slid(e|es|ing)?|sink(s|ing)?|down \d[\d.]*%?)\b",
+    re.IGNORECASE,
+)
+
+
+def direction(title):
+    up, down = bool(RISING.search(title)), bool(FALLING.search(title))
+    return "unclear" if up == down else "rising" if up else "falling"
+
+
+def score(rising, falling):
+    clear = rising + falling
+    return None if clear < MIN_CLEAR else round(100 * (rising + 1) / (clear + 2))
+
+
+def level(value):
+    if value is None:
+        return "Not enough news"
+    return "High" if value >= HIGH else "Medium" if value >= MEDIUM else "Low"
+
 
 def calculate_risk_scores():
-    """Calculates risk scores based on article volume in database and saves them."""
-    if not os.path.exists(DB_PATH):
-        print("[ERROR] Database file does not exist. Run ingestion first!")
-        return False
-        
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    print("[INFO] Computing category risk scores...")
-    
-    # Ensure tables exist just in case
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS risk_scores (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        category TEXT UNIQUE NOT NULL,
-        score INTEGER NOT NULL,
-        signals_count INTEGER DEFAULT 0,
-        calculated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """)
-    
+    conn = connect()
     results = {}
-    
-    for category, weight in CATEGORY_WEIGHTS.items():
-        # Count the number of articles we have ingested for this category
-        cursor.execute("SELECT COUNT(*) FROM articles WHERE category = ?", (category,))
-        count = cursor.fetchone()[0]
-        
-        # Scoring Formula: S = min(100, max(10, base + count * weight))
-        raw_score = BASE_NOISE_FLOOR + (count * weight)
-        clamped_score = min(100, max(10, raw_score))
-        
-        # Save or update score
-        cursor.execute("""
-        INSERT INTO risk_scores (category, score, signals_count, calculated_at)
-        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(category) DO UPDATE SET
-            score = excluded.score,
-            signals_count = excluded.signals_count,
-            calculated_at = CURRENT_TIMESTAMP
-        """, (category, clamped_score, count))
-        
-        results[category] = {
-            "score": clamped_score,
-            "signals_count": count
-        }
-        print(f"[SCORING] {category}: Score = {clamped_score} (Signals Count = {count})")
-        
-    conn.commit()
+    with conn:
+        rows = conn.execute("SELECT rowid, category, title FROM headlines").fetchall()
+        read = [(direction(title), rowid, category) for rowid, category, title in rows]
+        conn.executemany("UPDATE headlines SET direction = ? WHERE rowid = ?", [r[:2] for r in read])
+        conn.execute("DELETE FROM scores")
+        for category in SPEND_CATEGORIES:
+            found = [d for d, _, c in read if c == category]
+            rising, falling = found.count("rising"), found.count("falling")
+            results[category] = score(rising, falling)
+            conn.execute(
+                "INSERT INTO scores VALUES (?, ?, ?, ?, ?)",
+                (category, results[category], rising, falling, len(found)),
+            )
     conn.close()
-    print("[SUCCESS] All risk scores compiled and written to database.")
     return results
 
+
 if __name__ == "__main__":
-    calculate_risk_scores()
+    for name, value in calculate_risk_scores().items():
+        print(f"{name}: {'not enough news' if value is None else value}")

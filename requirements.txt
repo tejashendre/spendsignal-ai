@@ -1,6 +1,5 @@
-pandas
-requests
-streamlit
-plotly
-google-generativeai
-python-dotenv
+altair>=5.5,<7
+pandas>=2.2,<4
+python-dotenv>=1,<2
+requests>=2.32,<3
+streamlit>=1.50,<2

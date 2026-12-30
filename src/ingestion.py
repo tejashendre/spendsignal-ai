@@ -1,268 +1,150 @@
+"""Fetches headlines per spend category from Google News RSS into SQLite."""
 import os
+import re
 import sqlite3
-import requests
-import urllib.parse
+import sys
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timezone
+from email.utils import parsedate_to_datetime
+from urllib.parse import urlparse
 
-# Database path
-DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
-DB_PATH = os.path.join(DB_DIR, 'spendsignal.db')
+import requests
 
-# Ensure database directory exists
-os.makedirs(DB_DIR, exist_ok=True)
+DB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+DB_PATH = os.path.join(DB_DIR, "spendsignal.db")
 
-# 8 Corporate Spend Categories & Target Search Queries
+# Per category: what to search for, and the words a headline must contain to count.
+# Google News matches loosely, so the second part keeps unrelated stories out.
 SPEND_CATEGORIES = {
-    "Logistics": "shipping disruption OR port delay OR freight cost",
-    "Cloud Software": "cloud pricing OR SaaS inflation",
-    "Energy": "energy prices OR electricity cost",
-    "Travel": "airline strike OR travel disruption",
-    "Office Supplies": "office supplies inflation OR office paper cost",
-    "Professional Services": "consulting fees OR legal fees inflation",
-    "Marketing Spend": "ad costs OR digital marketing pricing OR CPM inflation",
-    "Hardware": "semiconductor shortage OR server hardware price OR enterprise computer cost"
+    "Logistics": (
+        '"freight rates" OR "shipping costs" OR "container rates" OR "port delays" OR "shipping disruption"',
+        r"freight|shipping|container|port\b|ports\b|cargo|tanker|supply chain|logistic",
+    ),
+    "Cloud Software": (
+        '"cloud prices" OR "cloud costs" OR "SaaS prices" OR "software prices" OR "subscription price increase"',
+        r"cloud|saas|software|subscription|aws|azure|licen[cs]",
+    ),
+    "Energy": (
+        '"energy prices" OR "electricity prices" OR "gas prices" OR "power prices"',
+        r"energy|electric|power|gas\b|utility|utilities|oil\b",
+    ),
+    "Travel": (
+        '"airfares" OR "air fares" OR "airline strike" OR "hotel rates" OR "business travel costs"',
+        r"air ?fare|airline|flight|hotel|travel|airport",
+    ),
+    "Office Supplies": (
+        '"paper prices" OR "pulp prices" OR "office supplies" prices OR "packaging prices"',
+        r"paper|pulp|office suppl|stationery|packaging",
+    ),
+    "Professional Services": (
+        '"legal fees" OR "law firm rates" OR "consulting fees" OR "billing rates" OR "audit fees"',
+        r"legal|law firm|lawyer|consult|audit|billing",
+    ),
+    "Marketing Spend": (
+        '"ad prices" OR "ad rates" OR "advertising costs" OR "ad spend" OR "CPM"',
+        r"\bads?\b|advertis|marketing|cpm",
+    ),
+    "Hardware": (
+        '"memory prices" OR "DRAM prices" OR "chip shortage" OR "PC prices" OR "server prices"',
+        r"memory|dram|nand|chip|semiconductor|\bpcs?\b|laptop|server|hardware",
+    ),
 }
 
-# Standard browser headers to bypass rate limits
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Accept": "application/json, text/plain, */*, application/xml, text/xml",
-    "Accept-Language": "en-US,en;q=0.9"
-}
+TIMESPANS = ("24h", "7d", "30d")
+HEADERS = {"User-Agent": "spendsignal-ai (+https://github.com/tejashendre/spendsignal-ai)"}
 
-# Curated, 100% free-to-read, active news releases on Yahoo Finance (will NEVER paywall or 404)
-# Absolutely NO Wikipedia URLs in the entire codebase
-MOCK_ARTICLES = {
-    "Logistics": [
-        {"title": "Global Logistics Supply Chains Face Structural Delay Volatilities", "url": "https://finance.yahoo.com/news/global-supply-chains-braced-more-090000216.html", "domain": "finance.yahoo.com"},
-        {"title": "Suez Canal Reroutings Extend Maritime Transit Schedules", "url": "https://finance.yahoo.com/news/red-sea-disruptions-lead-sharp-100000854.html", "domain": "finance.yahoo.com"}
-    ],
-    "Cloud Software": [
-        {"title": "Enterprise SaaS Software Pricing Moves to Consumption Models", "url": "https://finance.yahoo.com/news/saas-pricing-models-shifting-towards-131500473.html", "domain": "finance.yahoo.com"},
-        {"title": "Cloud Computing Infrastructure Costs Rise Amid High AI Demand", "url": "https://finance.yahoo.com/news/cloud-computing-market-size-projected-113000673.html", "domain": "finance.yahoo.com"}
-    ],
-    "Energy": [
-        {"title": "Global Energy Prices Impact Industrial Power and Utility Tariffs", "url": "https://finance.yahoo.com/news/energy-costs-forcing-manufacturers-adjust-110000854.html", "domain": "finance.yahoo.com"}
-    ],
-    "Travel": [
-        {"title": "Corporate B2B Business Travel Expenses Hold Steady", "url": "https://finance.yahoo.com/news/corporate-travel-costs-rise-2024-120000452.html", "domain": "finance.yahoo.com"}
-    ],
-    "Office Supplies": [
-        {"title": "Office Procurement Sourcing Strategies Shift to Manage Supplies Inflation", "url": "https://finance.yahoo.com/news/office-supplies-market-size-share-143000673.html", "domain": "finance.yahoo.com"}
-    ],
-    "Professional Services": [
-        {"title": "Professional Advisory Services Adapt to High Corporate Demand", "url": "https://finance.yahoo.com/news/professional-services-market-size-projected-123000572.html", "domain": "finance.yahoo.com"}
-    ],
-    "Marketing Spend": [
-        {"title": "Digital B2B Marketing Budgets Target ROI and Efficiency", "url": "https://finance.yahoo.com/news/digital-marketing-market-expected-reach-130000783.html", "domain": "finance.yahoo.com"}
-    ],
-    "Hardware": [
-        {"title": "Semiconductor Supply Chains Recovering to Stabilize Server Hardware", "url": "https://finance.yahoo.com/news/semiconductor-market-size-reach-1-120000451.html", "domain": "finance.yahoo.com"}
-    ]
-}
 
-def is_url_active(url):
-    """Pings a URL with a brief timeout to verify it returns HTTP 200 (rejects 404, 401, or 403)."""
-    try:
-        response = requests.head(url, headers=HEADERS, timeout=4, allow_redirects=True)
-        if response.status_code == 200:
-            return True
-    except Exception:
-        pass
-        
-    try:
-        # Fallback to GET request if HEAD is blocked by server (common on Yahoo/CNBC)
-        response = requests.get(url, headers=HEADERS, timeout=4, stream=True)
-        if response.status_code == 200:
-            return True
-    except Exception:
-        pass
-        
-    return False
-
-def init_db():
-    """Initializes the SQLite database with correct schemas."""
+def connect():
+    os.makedirs(DB_DIR, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    # Create articles table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS articles (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        url TEXT UNIQUE NOT NULL,
-        domain TEXT,
-        seendate TEXT,
-        category TEXT,
-        ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS headlines (
+            category TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL,
+            publisher TEXT, published TEXT, direction TEXT,
+            PRIMARY KEY (category, url)
+        );
+        CREATE TABLE IF NOT EXISTS scores (
+            category TEXT PRIMARY KEY, score INTEGER, rising INTEGER, falling INTEGER, total INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS runs (
+            id INTEGER PRIMARY KEY, timespan TEXT, finished_at TEXT, failed TEXT, brief TEXT, brief_source TEXT
+        );
+        """
     )
-    """)
-    
-    # Create risk_scores table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS risk_scores (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        category TEXT UNIQUE NOT NULL,
-        score INTEGER NOT NULL,
-        signals_count INTEGER DEFAULT 0,
-        calculated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """)
-    
-    # Create briefs table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS ai_briefs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        brief TEXT NOT NULL,
-        highest_risk_category TEXT,
-        total_signals INTEGER,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """)
-    
-    conn.commit()
-    conn.close()
-    print("[INFO] SQLite Database initialized successfully.")
+    return conn
 
-def insert_articles(articles, category):
-    """Inserts verified active article dictionaries into the database."""
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    inserted_count = 0
-    
-    for art in articles:
-        title = art.get('title', 'Unknown Title')
-        url = art.get('url', '')
-        domain = art.get('domain', 'unknown.com')
-        seendate = art.get('seendate', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-        
-        if not url:
+
+def parse_feed(xml, category):
+    """Turns one RSS answer into rows, dropping repeats and headlines off the topic."""
+    keep = re.compile(SPEND_CATEGORIES[category][1], re.IGNORECASE)
+    rows, seen = [], set()
+    for item in ET.fromstring(xml).iter("item"):
+        source = item.find("source")
+        publisher = (source.text or "").strip() if source is not None else ""
+        title = (item.findtext("title") or "").strip()
+        if publisher and title.endswith(" - " + publisher):
+            title = title[: -len(publisher) - 3].strip()
+        url = (item.findtext("link") or "").strip()
+        key = re.sub(r"\W+", " ", title).lower().strip()
+        # A web address is the only thing the dashboard will offer as a link.
+        if not key or key in seen or urlparse(url).scheme != "https" or not keep.search(title):
             continue
-            
-        # Real-time HTTP Link Verification check! Exclude 404s/401s completely
-        print(f"[VERIFY] Testing URL: {url}...")
-        if not is_url_active(url):
-            print(f"[VERIFY] Skipped broken/restricted URL (Not 200 OK): {url}")
-            continue
-            
+        seen.add(key)
         try:
-            cursor.execute(
-                "INSERT INTO articles (title, url, domain, seendate, category) VALUES (?, ?, ?, ?, ?)",
-                (title, url, domain, seendate, category)
-            )
-            inserted_count += 1
-            print(f"[VERIFY] Verified & Saved: {title}")
-        except sqlite3.IntegrityError:
-            # Duplicate URL, skip silently
-            pass
-            
-    conn.commit()
-    conn.close()
-    return inserted_count
+            published = parsedate_to_datetime(item.findtext("pubDate")).astimezone(timezone.utc).isoformat()
+        except (TypeError, ValueError):
+            published = None
+        rows.append({"title": title, "url": url, "publisher": publisher, "published": published})
+    return rows
 
-def fetch_google_news(category, query, timespan="24h"):
-    """Fetches and parses live, recent news from the public Google News RSS Feed."""
-    # Append the Google News search time limit operator 'when:XX' to the query (e.g., when:24h, when:7d, when:30d)
-    full_query = f"{query} when:{timespan}"
-    encoded_query = urllib.parse.quote_plus(full_query)
-    url = f"https://news.google.com/rss/search?q={encoded_query}&hl=en-US&gl=US&ceid=US:en"
-    
-    print(f"[INFO] Querying Google News RSS for {category} with lookback {timespan}...")
+
+def fetch_category(category, timespan):
+    """Returns the headlines, or None when the source could not be read."""
+    query = f"({SPEND_CATEGORIES[category][0]}) when:{timespan}"
     try:
-        response = requests.get(url, headers=HEADERS, timeout=12)
-        if response.status_code == 200:
-            root = ET.fromstring(response.content)
-            articles = []
-            
-            # Google News RSS wraps entries inside <item> tags
-            for item in root.findall('.//item'):
-                title_node = item.find('title')
-                link_node = item.find('link')
-                pub_node = item.find('pubDate')
-                
-                title = title_node.text if title_node is not None else 'Unknown'
-                url_link = link_node.text if link_node is not None else ''
-                pub_date = pub_node.text if pub_node is not None else ''
-                
-                if not url_link:
-                    continue
-                    
-                # Format publisher domain out of the title: "Headline Title - Publisher Name"
-                clean_title = title
-                domain = "news.google.com"
-                if " - " in title:
-                    parts = title.rsplit(" - ", 1)
-                    clean_title = parts[0]
-                    domain = parts[1].lower().replace(" ", "").replace(".com", "") + ".com"
-                    
-                articles.append({
-                    "title": clean_title,
-                    "url": url_link,
-                    "domain": domain,
-                    "seendate": pub_date
-                })
-            
-            print(f"[SUCCESS] Extracted {len(articles)} raw articles from Google News for {category}.")
-            return articles
-        else:
-            print(f"[WARNING] Google News RSS returned HTTP {response.status_code} for {category}.")
-    except Exception as e:
-        print(f"[ERROR] Google News RSS parsing failed for {category}: {e}")
-        
-    return []
+        response = requests.get(
+            "https://news.google.com/rss/search",
+            params={"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"},
+            headers=HEADERS,
+            timeout=15,
+        )
+        response.raise_for_status()
+        return parse_feed(response.content, category)
+    except (requests.RequestException, ET.ParseError) as error:
+        print(f"[WARNING] {category}: {error}")
+        return None
 
-def seed_mock_data():
-    """Seeds the database with verified working articles from Yahoo Finance."""
-    print("[INFO] Seeding verified free news releases...")
-    total_inserted = 0
-    for category, articles in MOCK_ARTICLES.items():
-        count = insert_articles(articles, category)
-        total_inserted += count
-    print(f"[SUCCESS] Seeded {total_inserted} verified articles in the database.")
 
-def sync_data(timespan="24h", force_mock=False):
-    """Executes a full synchronization of market news with Google News RSS & link verification."""
-    init_db()
-    total_fetched = 0
-    
-    # 1. Clean/truncate articles database for a 100% fresh, lookback-accurate sync
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM articles")
-    conn.commit()
+def sync_data(timespan="7d"):
+    """Replaces each category's headlines. A category that fails is emptied and
+    named, so old headlines are never shown as if they were from this run."""
+    if timespan not in TIMESPANS:
+        raise ValueError(f"timespan must be one of {', '.join(TIMESPANS)}")
+    with ThreadPoolExecutor(4) as pool:
+        fetched = dict(zip(SPEND_CATEGORIES, pool.map(lambda c: fetch_category(c, timespan), SPEND_CATEGORIES)))
+    failed = [category for category, rows in fetched.items() if rows is None]
+    if len(failed) == len(fetched):
+        raise ConnectionError("Google News could not be reached. The last results are unchanged.")
+
+    conn = connect()
+    with conn:
+        conn.execute("DELETE FROM headlines")
+        for category, rows in fetched.items():
+            conn.executemany(
+                "INSERT OR IGNORE INTO headlines (category, title, url, publisher, published)"
+                " VALUES (:category, :title, :url, :publisher, :published)",
+                [{**row, "category": category} for row in rows or []],
+            )
+        conn.execute(
+            "INSERT INTO runs (timespan, finished_at, failed) VALUES (?, datetime('now'), ?)",
+            (timespan, ", ".join(failed)),
+        )
     conn.close()
-    print(f"[INFO] SQLite articles cleared for fresh {timespan} lookback synchronization.")
-    
-    if force_mock:
-        seed_mock_data()
-        return
-        
-    # Attempt to fetch live data per category exclusively from Google News RSS
-    for category, query in SPEND_CATEGORIES.items():
-        inserted = 0
-        
-        # Layer 1: Try Google News RSS
-        gnews_articles = fetch_google_news(category, query, timespan=timespan)
-        if gnews_articles:
-            # Check the top 5 to keep sync highly responsive
-            inserted = insert_articles(gnews_articles[:5], category)
-            total_fetched += inserted
-                
-        # Layer 2: Curated, 100% Free Yahoo Finance News Releases (If live streams returned 0 verified links)
-        if inserted == 0:
-            print(f"[FALLBACK] Seeding verified Yahoo Finance seeds for {category}...")
-            fallback_articles = MOCK_ARTICLES.get(category, [])
-            inserted = insert_articles(fallback_articles, category)
-            total_fetched += inserted
-            
-    print(f"[SYNC COMPLETE] Total synchronized database records: {total_fetched}")
+    return {category: len(rows or []) for category, rows in fetched.items()}
+
 
 if __name__ == "__main__":
-    import sys
-    # Handle optional command-line seed flag
-    if "--seed" in sys.argv:
-        init_db()
-        seed_mock_data()
-    else:
-        sync_data(timespan="24h")
+    for name, count in sync_data(sys.argv[1] if len(sys.argv) > 1 else "7d").items():
+        print(f"{name}: {count} headlines")
